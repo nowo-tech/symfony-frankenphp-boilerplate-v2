@@ -87,6 +87,8 @@ final class IdentityRepositoriesIntegrationTest extends DatabaseWebTestCase
         self::assertNotEmpty($roles->findAllOrderedForIndex('Support'));
         self::assertSame([], $roles->findAllOrderedForIndex('zzz-no-match'));
         self::assertNotEmpty($roles->findAllOrdered());
+        self::assertNotEmpty($roles->findAllOrdered('Support'), 'The directory filter matches name, code or description.');
+        self::assertSame([], $roles->findAllOrdered('zzz-no-match'));
         $roles->hydrateDetail($role);
         self::assertSame(1, $roles->countAssignedUsers($role));
         self::assertContains('custom.coverage.probe', $roles->findPermissionKeysForUserId((int) $member->getId()));

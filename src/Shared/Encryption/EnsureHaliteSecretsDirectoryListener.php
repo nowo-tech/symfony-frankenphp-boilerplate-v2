@@ -49,7 +49,7 @@ final readonly class EnsureHaliteSecretsDirectoryListener
     {
         $dir = $this->projectDir.'/var/secrets';
         if (!is_dir($dir)) {
-            if (!mkdir($dir, self::DIR_MODE, true) && !is_dir($dir)) {
+            if (!@mkdir($dir, self::DIR_MODE, true) && !is_dir($dir)) {
                 throw new RuntimeException(\sprintf('Unable to create Halite secrets directory: %s', $dir));
             }
         }
@@ -66,17 +66,13 @@ final readonly class EnsureHaliteSecretsDirectoryListener
             }
 
             $perms = fileperms($keyFile);
-            if (false === $perms) {
+            // A key that vanished meanwhile (false) or is already owner-only needs no change.
+            if (false === $perms || (self::KEY_MODE & 0777) === ($perms & 0777)) {
                 continue;
             }
 
-            if ((self::KEY_MODE & 0777) === ($perms & 0777)) {
-                continue;
-            }
-
-            if (!@chmod($keyFile, self::KEY_MODE)) {
-                continue;
-            }
+            // Best effort: a key owned by another user stays as it is; the next request tries again.
+            @chmod($keyFile, self::KEY_MODE);
         }
     }
 }

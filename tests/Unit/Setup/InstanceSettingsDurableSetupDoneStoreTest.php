@@ -34,6 +34,22 @@ final class InstanceSettingsDurableSetupDoneStoreTest extends TestCase
         self::assertFalse(new InstanceSettingsDurableSetupDoneStore($repo)->isDone());
     }
 
+    public function testMarkDoneSwallowsRepositoryFailureAndSkipsWhenAlreadyDone(): void
+    {
+        $failing = $this->createMock(InstanceSettingsRepository::class);
+        $failing->method('getOrCreate')->willThrowException(new RuntimeException('no schema'));
+        $failing->expects(self::never())->method('save');
+        new InstanceSettingsDurableSetupDoneStore($failing)->markDone();
+
+        $done = InstanceSettings::defaults();
+        $done->markSetupCompleted();
+        $repo = $this->createMock(InstanceSettingsRepository::class);
+        $repo->method('getOrCreate')->willReturn($done);
+        $repo->expects(self::never())->method('save');
+        new InstanceSettingsDurableSetupDoneStore($repo)->markDone();
+        self::assertTrue($done->isSetupCompleted());
+    }
+
     public function testClearDoneResetsCompletionAndSkipsWhenNotDone(): void
     {
         $settings = InstanceSettings::defaults();
