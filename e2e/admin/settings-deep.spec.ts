@@ -41,7 +41,8 @@ test.describe('Settings deep checks', () => {
     await expect(page.locator('[data-testid="instance-config-export"]')).toBeVisible();
     await expect(page.locator('[data-testid="instance-config-download"]')).toBeVisible();
     await expect(page.locator('[data-testid="instance-config-import"]')).toBeVisible();
-    await expect(page.locator('[data-testid="instance-config-file"]')).toBeVisible();
+    // The native file input is visually hidden behind the UiKit file-input widget: assert it is attached, not visible.
+    await expect(page.locator('input[type="file"][data-testid="instance-config-file"]')).toBeAttached();
   });
 
   test('instance config export download is reachable', async ({ page }) => {
