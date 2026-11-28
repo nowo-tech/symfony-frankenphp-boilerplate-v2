@@ -64,7 +64,19 @@ jobs:
       matrix:
         php: ["8.5"]
 
+    env:
+      REDIS_URL: redis://127.0.0.1:6379
     services:
+      redis:
+        # AWS Public ECR mirror of Docker Hub library/redis (readiness probe pings Redis)
+        image: public.ecr.aws/docker/library/redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
       mysql:
         # AWS Public ECR mirror of Docker Hub library/mysql — avoids Hub pull timeouts on GHA
         image: public.ecr.aws/docker/library/mysql:9.7
@@ -162,8 +174,18 @@ jobs:
     env:
       # Hard statement-% floor at 100% on includable src/ (docs/COVERAGE.md).
       COVERAGE_MIN: "100"
-
+      REDIS_URL: redis://127.0.0.1:6379
     services:
+      redis:
+        # AWS Public ECR mirror of Docker Hub library/redis (readiness probe pings Redis)
+        image: public.ecr.aws/docker/library/redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
       mysql:
         # AWS Public ECR mirror of Docker Hub library/mysql — avoids Hub pull timeouts on GHA
         image: public.ecr.aws/docker/library/mysql:9.7
@@ -262,6 +284,9 @@ jobs:
       PLAYWRIGHT_BASE_URL: https://localhost:9444
       PLAYWRIGHT_MAILPIT_URL: http://127.0.0.1:18025
       COMPOSER_ALLOW_SUPERUSER: "1"
+      # The workflow-level APP_ENV=test would reach the Compose php container (compose.yaml: ${APP_ENV:-dev})
+      # and switch Doctrine to the SQLite test database, where MySQL migrations (CHANGE) fail.
+      APP_ENV: dev
 
     steps:
       - name: Checkout

@@ -94,6 +94,20 @@ final class ContentSecurityPolicySubscriberTest extends TestCase
         self::assertStringContainsString('<style nonce="already">.x{}</style>', $content);
     }
 
+    public function testLeavesInlineBlocksUntouchedWhenTheRequestHasNoNonce(): void
+    {
+        $html = '<html><head><style>body{margin:0}</style></head><body><script>window.x=1</script></body></html>';
+        $kernel = $this->createStub(KernelInterface::class);
+        $request = Request::create('/');
+        $response = new Response($html, Response::HTTP_OK, ['Content-Type' => 'text/html; charset=UTF-8']);
+
+        // The request listener never ran, so there is no nonce attribute: nothing may be stamped.
+        new ContentSecurityPolicySubscriber(false, [], [])(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+        self::assertSame($html, $response->getContent());
+        self::assertStringNotContainsString('nonce-', (string) $response->headers->get('Content-Security-Policy'));
+    }
+
     public function testProdCspAppendsConfiguredConnectSources(): void
     {
         $response = $this->dispatch(

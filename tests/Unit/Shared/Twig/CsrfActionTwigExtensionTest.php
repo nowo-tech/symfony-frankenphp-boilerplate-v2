@@ -33,4 +33,29 @@ final class CsrfActionTwigExtensionTest extends TestCase
         self::assertSame($view, $ext->searchQueryForm('/search', 'q', ['placeholder' => 'Search']));
         self::assertSame($view, $ext->flatHiddenFields(['_section' => 'config']));
     }
+
+    public function testFlatFormUsesTheRequestedTokenFieldNameAndMethod(): void
+    {
+        $view = new FormView();
+        $form = $this->createStub(FormInterface::class);
+        $form->method('createView')->willReturn($view);
+
+        $captured = [];
+        $formFactory = $this->createMock(FormFactoryInterface::class);
+        $formFactory->expects(self::never())->method('createNamed');
+        $formFactory->expects(self::once())
+            ->method('create')
+            ->willReturnCallback(static function (string $type, mixed $data, array $options) use ($form, &$captured): FormInterface {
+                $captured = $options;
+
+                return $form;
+            });
+
+        $ext = new CsrfActionTwigExtension(new CsrfOnlyFormFactory($formFactory), $formFactory);
+
+        self::assertSame($view, $ext->csrfActionForm('/flat', 'flat-token', 'DELETE', false, '_csrf_token'));
+        self::assertSame('/flat', $captured['action']);
+        self::assertSame('flat-token', $captured['csrf_token_id']);
+        self::assertSame('_csrf_token', $captured['csrf_field_name']);
+    }
 }

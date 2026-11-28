@@ -4,6 +4,9 @@ import { test, expect } from '@playwright/test';
  * CSRF / auth gate smoke — anonymous mutation attempts must not succeed silently.
  */
 test.describe('Security — CSRF guards', () => {
+  // The default project runs with the admin storage state; this test must really be a guest.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
   test('guest POST to admin user create is rejected', async ({ request }) => {
     const res = await request.post('/admin/users/new', {
       form: { 'admin_user[_token]': 'invalid-guest-token' },

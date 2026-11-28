@@ -9,9 +9,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\KernelEvents;
 
 final class SiteBackupSecurityDefaultsGuardTest extends TestCase
 {
@@ -95,6 +100,50 @@ final class SiteBackupSecurityDefaultsGuardTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('APP_SECRET is still the documented local default');
         $guard->assertProductionSecretsSafe();
+    }
+
+    #[DataProvider('nonLocalEnvironmentsProvider')]
+    public function testNonLocalRejectsEmptyAppSecret(string $environment): void
+    {
+        $guard = new SiteBackupSecurityDefaultsGuard(
+            $environment,
+            'unique-production-setup-token',
+            '$2y$12$notTheLocalDefaultHashxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+            '   ',
+        );
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('APP_SECRET must be set outside local development');
+        $guard->assertProductionSecretsSafe();
+    }
+
+    public function testSubscribesToRequestAndConsoleAtTheHighestPriority(): void
+    {
+        self::assertSame(
+            [
+                KernelEvents::REQUEST => ['onRequest', 1024],
+                ConsoleEvents::COMMAND => ['onConsole', 1024],
+            ],
+            SiteBackupSecurityDefaultsGuard::getSubscribedEvents(),
+        );
+    }
+
+    public function testSubRequestsAreNotChecked(): void
+    {
+        $guard = new SiteBackupSecurityDefaultsGuard('prod', '', '', '');
+        $event = new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            new Request(),
+            HttpKernelInterface::SUB_REQUEST,
+        );
+        $guard->onRequest($event);
+        $this->addToAssertionCount(1);
+
+        $this->expectException(RuntimeException::class);
+        $guard->onRequest(new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            new Request(),
+            HttpKernelInterface::MAIN_REQUEST,
+        ));
     }
 
     #[DataProvider('nonLocalEnvironmentsProvider')]
