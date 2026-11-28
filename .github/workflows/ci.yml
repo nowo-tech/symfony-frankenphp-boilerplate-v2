@@ -262,6 +262,9 @@ jobs:
       PLAYWRIGHT_BASE_URL: https://localhost:9444
       PLAYWRIGHT_MAILPIT_URL: http://127.0.0.1:18025
       COMPOSER_ALLOW_SUPERUSER: "1"
+      # The workflow-level APP_ENV=test would reach the Compose php container (compose.yaml: ${APP_ENV:-dev})
+      # and switch Doctrine to the SQLite test database, where MySQL migrations (CHANGE) fail.
+      APP_ENV: dev
 
     steps:
       - name: Checkout
